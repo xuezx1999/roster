@@ -33,6 +33,8 @@ interface ListPanelProps {
   onAddTask: (content: string) => void
   onClearCompleted: () => void
   onAddList: () => void
+  onOpenSort: () => void
+  canSort: boolean
   onDeleteList: () => void
   canDelete: boolean
   onConfirmDelete: () => void
@@ -67,6 +69,8 @@ export function ListPanel({
   onAddTask,
   onClearCompleted,
   onAddList,
+  onOpenSort,
+  canSort,
   onDeleteList,
   canDelete,
   onConfirmDelete,
@@ -243,6 +247,24 @@ export function ListPanel({
                 >
                   <Bracket>+</Bracket> 新增列表
                 </motion.button>
+
+                {canSort && (
+                  <motion.button
+                    key="sort-lists"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    onClick={() => {
+                      onOpenSort()
+                      setMenuOpen(false)
+                      setConfirmAction(null)
+                    }}
+                    className="flex items-baseline gap-2 font-mono text-[16px] leading-[1.6] text-ink cursor-pointer select-none whitespace-nowrap"
+                  >
+                    <Bracket>⇅</Bracket> 列表排序
+                  </motion.button>
+                )}
 
                 {hasCompleted && (
                   <AnimatePresence mode="wait" initial={false}>

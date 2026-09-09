@@ -30,6 +30,7 @@ src/
     TaskItem.tsx        单行任务（最复杂组件，手势处理全在这里）
     AddTask.tsx         底部添加（forwardRef + useImperativeHandle）
     ListPanel.tsx       桌面多列自包含列面板（标题/列菜单/任务/ADD）
+    ListOrderPanel.tsx  列表排序模态面板（[↑][↓] 调序，两处菜单共用，0.9.14）
     Bracket.tsx         `[...]` 装饰括符
   index.css             Tailwind 入口 + 全局 token/字体
 ```
@@ -52,6 +53,7 @@ interface TodoList {
   id: string
   title: string
   tasks: Task[]
+  order?: number         // 列表持久化顺序的真相（0.9.14）：sortLists order 优先、createdAt 兜底；与任务的 order（运行时冗余）相反
 }
 
 interface RosterExport {  // JSON 导入导出格式
@@ -68,7 +70,7 @@ IndexedDB：库名 `roster-db`，版本 `2`，两个 store —— `lists`（keyP
 ## 核心不变量（改代码前必读）
 
 1. **所有数据变更都必须经过 `useTodos` 的 `updateList(listId, updater)`**（useTodos.ts:62-92），`addTask`/`clearCompleted` 等均为其包装。它做"乐观更新 + fire-and-forget 落库"：先改 React state，再后台 `saveList`。**列表被清空（有任务→无任务）时它会自动删除该列表并回退 activeListId**。不要绕过它直接操作 DB，否则 state 与持久化失同步。
-2. **显示顺序由 `sortTasks` 强制重排**（useTodos.ts:13-22）：进行中 → 待办 → 已完成。任何对 `tasks` 的增删改后都必须调用 `sortTasks` 保持分组语义。
+2. **显示顺序由 `sortTasks` 强制重排**（useTodos.ts:13-22）：进行中 → 待办 → 已完成。任何对 `tasks` 的增删改后都必须调用 `sortTasks` 保持分组语义。**列表顺序与任务相反**（D15）：`TodoList.order` 是持久化顺序的真相，`sortLists` order 优先、createdAt 兜底，加载/导入经 `normalizeListOrder` 归一化；手动排序走 `applyListOrder`（ListOrderPanel 面板保存），保存后 activeListId 不变，由 App.tsx 索引漂移分支自动定位。
 3. **`currentIndex` 与 `activeListId` 双向同步**（App.tsx:88-130）：滚动触发 `switchList`，`activeListId` 变化触发滚动。滚动驱动的变化由 `scrollDrivenRef` 抑制反向滚动（否则打断吸附动画，各页速度不一致）。改任何一侧必须同时考虑另一侧，否则翻页与标题/底部栏错乱。
 4. **framer-motion 的 `layout` 与 dnd-kit 的 transform 冲突**：靠 `suppressLayout` 在拖拽结束后一帧内关掉 layout 动画规避（App.tsx:110-117）。这是已知脆弱点，别动这个机制。
 5. **移动端手势三套定时器并存**：单击/双击 300ms（TaskItem.tsx:78-93）、长按 450ms（TaskItem.tsx:95-103）、TouchSensor 拖拽延迟 150ms。改动任何一个必须回归全部手势。
@@ -81,11 +83,12 @@ IndexedDB：库名 `roster-db`，版本 `2`，两个 store —— `lists`（keyP
 - **`Bracket.tsx` 的 `3.5ch` 定宽**：改动会破坏所有 `[x]` 符号的对齐。
 - **手势时间常数**（300/450/150ms、tolerance 12px）：改一个就要全量回归。
 
-## 当前项目状态（2026-08-13）
+## 当前项目状态（2026-09-09）
 
-- `tsc -b` ✅ 通过；`npm test`（Vitest 纯函数，22 用例）✅ 通过；`npm run lint`（oxlint）✅ 通过。
+- `tsc -b` ✅ 通过；`npm test`（Vitest 纯函数，28 用例）✅ 通过；`npm run lint`（oxlint）✅ 通过。
 - 有 git 仓库（main 分支）、GitHub Actions CI（push/PR 跑 tsc/lint/test）、无 CI 失败记录。
-- `package.json` version：`0.9.13`。
+- `package.json` version：`0.9.14`。
+- 0.9.14：新增「列表排序」（菜单 `[⇅]` → `ListOrderPanel` 模态面板 ↑↓ 调序保存）；`TodoList.order` 成为列表持久化顺序真相（D15），旧数据零迁移。
 - PWA 更新：`registerType: 'prompt'`（新 SW 就绪提示「新版本可用」，点击后 skipWaiting + reload）；`usePwaUpdate.ts` 挂 visibilitychange / focus / 60min 定时器三路主动 `registration.update()`，解决 PWA 常驻内存不检查更新的问题（0.9.7）。
 - 音效：菜单「♪ 开启/关闭音效」持久化 `localStorage['roster-sound']`（默认开）；`App.tsx` 顶层 `bind()` 一次 + `setEnabled` 跟随开关；浏览器首次交互前自动静默。
 - README.md 已重写为面向用户的项目介绍。

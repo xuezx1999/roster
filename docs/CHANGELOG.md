@@ -1,3 +1,22 @@
+## [0.9.14] 2026-09-09 — 列表排序（手动调整列表顺序）
+
+### 变更
+- **新增「列表排序」功能**：移动端全局菜单与桌面列菜单新增 `[⇅] 列表排序`（≥2 个列表时显示），打开模态排序面板（新组件 `src/components/ListOrderPanel.tsx`，两处菜单共用）——每行 `[n] 标题` + `[↑][↓]` 上下移（首/末行对应禁用），`[✓] 保存` 一次性提交，`[✕]`/遮罩点击取消。**用按钮而非拖拽**：避开三套手势定时器耦合（改动须全量回归）、`suppressLayout` 协调与横向分页容器 autoScroll 跳页（0.9.13 修复项），鼠标/触屏均可用。
+- **列表顺序持久化模型升级**：`TodoList` 新增可选 `order` 字段（IndexedDB value 字段，**无 DB_VERSION 升级、无迁移分支**）；`sortLists` 改为 **order 优先、createdAt 兜底**（缺 order 的旧数据排有序列表之后，零迁移兼容）；加载/导入经 `normalizeListOrder` 归一化赋连续 order。`order` 随 RosterExport v2 原样导出/导入（`parseRosterImport` 透传 list 对象），v1 导入不受影响。
+- 新增 `useTodos.applyListOrder(orderedIds)`：按面板顺序重写各列表 order，`saveAllLists` 整批落库（事务写法与 `replaceData` 一致）+ 库内备份；**`activeListId` 保持不变**，视图定位复用 App.tsx 既有「activeListId 未变但集合变化」的索引漂移分支（auto 跳转到当前列表新位置），双同步机制零改动。
+- `addList` 新列表 order = 当前最大 +1（仍排最右）；删除列表产生的 order 空洞无害，下次归一化自动压缩。
+
+### 文档同步
+- `package.json` version `0.9.13 → 0.9.14`。
+- `src/helpContent.ts` 使用说明「当前版本」0.9.13 → 0.9.14；主要更新内容替换为本版说明；菜单功能清单与「多列表与切换」节补充列表排序用法。
+- `docs/DECISIONS.md` 新增 D15（列表顺序：order 字段持久化真相 + 面板按钮排序而非拖拽）。
+- `docs/ARCHITECTURE.md` §3.1/§4.1/§4.4/§4.5 同步（normalizeListOrder/applyListOrder/列菜单项/sortOpen 状态）。
+- `docs/DESIGN_SYSTEM.md` §6 补充列表排序面板交互。
+- `docs/AI_CONTEXT.md` 源码文件地图/数据模型/核心不变量/当前项目状态同步。
+- `src/roster.test.ts` sortLists 新增 order 用例（3 条）+ normalizeListOrder 用例（3 条），共 28 用例。
+
+---
+
 ## [0.9.13] 2026-08-21 — 修复多列表拖拽排序跳页
 
 ### 变更

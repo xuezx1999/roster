@@ -17,6 +17,7 @@ import { EditableTitle } from './components/EditableTitle'
 import { TaskList } from './components/TaskList'
 import { AddTask, type AddTaskHandle } from './components/AddTask'
 import { ListPanel } from './components/ListPanel'
+import { ListOrderPanel } from './components/ListOrderPanel'
 import { HelpPage } from './components/HelpPage'
 import { Bracket } from './components/Bracket'
 import type { Task, TodoList, RosterExport } from './types'
@@ -47,6 +48,7 @@ function App() {
     addList,
     switchList,
     deleteListById,
+    applyListOrder,
     addTask,
     updateTaskContent,
     toggleComplete,
@@ -73,6 +75,8 @@ function App() {
   const [actionModeId, setActionModeId] = useState<string | null>(null)
   const [suppressLayout, setSuppressLayout] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  // 列表排序面板（模态）：移动端全局菜单与桌面列菜单共用同一挂载
+  const [sortOpen, setSortOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'clear' | 'export' | 'import' | 'delete' | null>(null)
   const [importError, setImportError] = useState(false)
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -330,6 +334,14 @@ function App() {
   const handleAddList = () => {
     addList()
     play('tick', { volume: 0.7 })
+  }
+
+  // 列表排序面板保存：提交新顺序后关闭。activeListId 不变，
+  // 视图定位由 activeListId 同步 effect 的索引漂移分支自动完成（auto 跳转，不打断动画）
+  const handleApplyListOrder = (orderedIds: string[]) => {
+    applyListOrder(orderedIds)
+    play('press', { volume: 0.6 })
+    setSortOpen(false)
   }
 
   // 占位态（无任何列表）提交首条任务：先新建列表再写入任务，一次完成。
@@ -705,6 +717,24 @@ function App() {
                   </motion.button>
 
                   {lists.length > 1 && (
+                    <motion.button
+                      key="sort-lists"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.15 }}
+                      onClick={() => {
+                        setSortOpen(true)
+                        setMenuOpen(false)
+                        setConfirmAction(null)
+                      }}
+                      className="flex items-baseline gap-2 font-mono text-[16px] leading-[1.6] text-ink cursor-pointer select-none whitespace-nowrap"
+                    >
+                      <Bracket>⇅</Bracket> 列表排序
+                    </motion.button>
+                  )}
+
+                  {lists.length > 1 && (
                     <AnimatePresence mode="wait" initial={false}>
                       {confirmAction === 'delete' ? (
                         <motion.button
@@ -927,6 +957,8 @@ function App() {
                   onAddTask={(content) => addTaskFor(list.id, content)}
                   onClearCompleted={() => clearCompletedFor(list.id)}
                   onAddList={handleAddList}
+                  onOpenSort={() => setSortOpen(true)}
+                  canSort={lists.length > 1}
                   onDeleteList={() => deleteListById(list.id)}
                   canDelete={lists.length > 1}
                   onConfirmDelete={() => handleConfirmDeleteFor(list.id)}
@@ -1022,6 +1054,8 @@ function App() {
                   onAddTask={handleAddFirstTask}
                   onClearCompleted={() => {}}
                   onAddList={handleAddList}
+                  onOpenSort={() => setSortOpen(true)}
+                  canSort={lists.length > 1}
                   onDeleteList={() => {}}
                   canDelete={false}
                   onConfirmDelete={() => {}}
@@ -1052,6 +1086,17 @@ function App() {
           )}
         </div>
       </div>
+
+      {/* 列表排序面板（模态浮层，移动端全局菜单 / 桌面列菜单共用） */}
+      <AnimatePresence>
+        {sortOpen && lists.length > 1 && (
+          <ListOrderPanel
+            lists={lists}
+            onApply={handleApplyListOrder}
+            onClose={() => setSortOpen(false)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* 使用说明页（全屏独立视图，桌面/移动端共用；scroller 以 hidden 保留在 DOM 中） */}
       {view === 'help' && (

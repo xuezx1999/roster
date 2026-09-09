@@ -140,6 +140,15 @@
 
 ---
 
+## D15. 列表顺序：`order` 字段为持久化真相 + 面板按钮排序（0.9.14 起）
+
+**现状**：`TodoList.order`（可选）是列表持久化顺序的真相：`sortLists` order 优先、`createdAt` 兜底，加载/导入经 `normalizeListOrder` 赋连续值；手动排序走模态面板（`ListOrderPanel`）的 `[↑]/[↓]` 按钮，`applyListOrder(orderedIds)` 重写 order 后 `saveAllLists` 整批落库。
+**理由**：与任务相反（D3：任务 order 是运行时冗余、数组顺序承载语义）——列表顺序**必须**由持久化字段承载，因 IndexedDB `getAll` 按主键 UUID 返回，数组顺序本身无法持久化。按钮而非拖拽：避开三套手势定时器耦合（改一个须全量回归）、`suppressLayout` 协调（D4）与横向分页容器 autoScroll 跳页（0.9.13 修复），且满足"鼠标可替代触控"可访问性要求；保存后 `activeListId` 不变，复用 App.tsx 既有索引漂移分支定位，双同步（`currentIndex ↔ activeListId`）零改动。
+**代价**：操作路径多一步（菜单→面板→调序→保存）；面板仅显示标题，需凭标题辨识列表；无拖拽手感（可在面板上叠加 dnd-kit 作为后续增强，面板结构无需推翻）。
+**何时可改**：若引入列表自动排序（按标题/时间），应做成面板内额外动作、生成 order 值，而非改 `sortLists` 的 order 优先语义。
+
+---
+
 ## 决策时间线
 
 按代码痕迹推断的演进顺序：

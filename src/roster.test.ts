@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseRosterImport } from './utils'
-import { sortTasks, normalizeTask, sortLists } from './hooks/useTodos'
+import { sortTasks, normalizeTask, sortLists, normalizeListOrder } from './hooks/useTodos'
 import { buildDemoList } from './db'
 import type { Task, TodoList } from './types'
 
@@ -76,6 +76,55 @@ describe('sortLists', () => {
     const withTs = { id: 'z', title: 'Z', tasks: [], createdAt: 1 }
     const sorted = sortLists([withTs, noTs1, noTs2])
     expect(sorted.map((l) => l.id)).toEqual(['x', 'y', 'z'])
+  })
+
+  it('order 优先于 createdAt（手动排序覆盖创建顺序）', () => {
+    const a = { id: 'a', title: 'A', tasks: [], createdAt: 100, order: 2 }
+    const b = { id: 'b', title: 'B', tasks: [], createdAt: 200, order: 0 }
+    const c = { id: 'c', title: 'C', tasks: [], createdAt: 300, order: 1 }
+    const sorted = sortLists([a, b, c])
+    expect(sorted.map((l) => l.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('缺 order 的旧数据排所有有序列表之后，再按 createdAt 兜底', () => {
+    const ordered = { id: 'a', title: 'A', tasks: [], createdAt: 999, order: 0 }
+    const noOrderOld = { id: 'x', title: 'X', tasks: [], createdAt: 100 }
+    const noOrderNew = { id: 'y', title: 'Y', tasks: [], createdAt: 200 }
+    const sorted = sortLists([noOrderNew, noOrderOld, ordered])
+    expect(sorted.map((l) => l.id)).toEqual(['a', 'x', 'y'])
+  })
+
+  it('order 相同时按 createdAt 升序稳定兜底', () => {
+    const a = { id: 'a', title: 'A', tasks: [], createdAt: 200, order: 1 }
+    const b = { id: 'b', title: 'B', tasks: [], createdAt: 100, order: 1 }
+    const sorted = sortLists([a, b])
+    expect(sorted.map((l) => l.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('normalizeListOrder', () => {
+  it('排序后赋连续 order（加载/导入归一化，旧数据零迁移）', () => {
+    const fresh = { id: 'c', title: 'C', tasks: [], createdAt: 300 }
+    const old = { id: 'a', title: 'A', tasks: [], createdAt: 100 }
+    const mid = { id: 'b', title: 'B', tasks: [], createdAt: 200 }
+    const normalized = normalizeListOrder([fresh, old, mid])
+    expect(normalized.map((l) => l.order)).toEqual([0, 1, 2])
+  })
+
+  it('不改变已归一化列表的顺序，仅重写 order', () => {
+    const a = { id: 'a', title: 'A', tasks: [], createdAt: 100, order: 0 }
+    const b = { id: 'b', title: 'B', tasks: [], createdAt: 200, order: 1 }
+    const normalized = normalizeListOrder([a, b])
+    expect(normalized.map((l) => l.id)).toEqual(['a', 'b'])
+    expect(normalized.map((l) => l.order)).toEqual([0, 1])
+  })
+
+  it('order 有空洞时（删除列表产生间隙）压缩为连续值', () => {
+    const a = { id: 'a', title: 'A', tasks: [], createdAt: 100, order: 0 }
+    const c = { id: 'c', title: 'C', tasks: [], createdAt: 300, order: 2 }
+    const normalized = normalizeListOrder([c, a])
+    expect(normalized.map((l) => l.id)).toEqual(['a', 'c'])
+    expect(normalized.map((l) => l.order)).toEqual([0, 1])
   })
 })
 

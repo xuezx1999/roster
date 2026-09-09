@@ -50,7 +50,7 @@
 
 ### 3.1 初始化（StrictMode 双跑防护）
 useTodos.ts:38-56：`initialized` ref 保证只执行一次。`Promise.all([getAllLists(), getActiveListId()])` 加载后：
-- 归一化所有 task（`normalizeTask`，把旧数据的 `true===` 收紧为布尔）
+- 归一化所有 task（`normalizeTask`，把旧数据的 `true===` 收紧为布尔）与列表顺序（`normalizeListOrder`：order 优先排序后赋连续 order，0.9.14 起）
 - 校验 `active-list-id` 是否存在于 lists，失效则回退到第一张列表并落库
 - 置 `loaded=true`，在此之前 App.tsx 渲染加载态（`...`）
 
@@ -81,11 +81,12 @@ updateList(listId, updater)  // useTodos.ts:62
 - `toggleInProgress`：仅非完成项可切换 → `sortTasks`
 - `removeTask` / `clearCompleted`：过滤（若导致列表清空，由 `updateList` 自动删除该列表）
 - `reorderTasks`：dnd-kit 拖拽后重排 + 重写 `order` 字段
+- `applyListOrder`（0.9.14 起）：「列表排序」面板保存时按传入 id 顺序重写各列表 `order`，`saveAllLists` 整批落库 + 备份；`activeListId` 不变，视图定位由 App.tsx 索引漂移分支自动完成
 - `exportData`：生成 `RosterExport` v2
-- `replaceData`：导入覆盖（先校验 activeListId 有效性）
-- `switchList` / `addList` / `deleteListById`：列表级操作（`deleteListById` 目前无 UI 入口）
+- `replaceData`：导入覆盖（先校验 activeListId 有效性；列表顺序同样经 `normalizeListOrder` 归一化）
+- `switchList` / `addList` / `deleteListById`：列表级操作（`deleteListById` 目前无 UI 入口；`addList` 新列表 order = 当前最大 +1）
 
-**关键点**：`sortTasks` 就地修改 `t.order`（把引用传出的数组元素改了）。这是因为 dnd-kit 依赖 `id` 而非 `order`，`order` 字段实为冗余——实际排序语义靠**数组顺序**承载。改排序逻辑时以数组顺序为准。
+**关键点**：`sortTasks` 就地修改 `t.order`（把引用传出的数组元素改了）。这是因为 dnd-kit 依赖 `id` 而非 `order`，`order` 字段实为冗余——实际排序语义靠**数组顺序**承载。改排序逻辑时以数组顺序为准。**列表与任务相反**（D15）：`TodoList.order` 是列表持久化顺序的真相（IndexedDB `getAll` 按主键 UUID 返回，数组顺序无法持久化），`sortLists` order 优先、`createdAt` 兜底，加载/导入经 `normalizeListOrder` 赋连续值。
 
 ### 4.2 db.ts（98 行）
 - `getDB()` 单例缓存 promise，首次调用执行 upgrade。
@@ -102,7 +103,7 @@ updateList(listId, updater)  // useTodos.ts:62
 
 ### 4.4 ListPanel（桌面多列列面板）
 职责：≥768px 时每个列表列的**自包含面板**（App.tsx 在列 section 内 `hidden md:block` 渲染；移动端 `md:hidden` 仍用全局浮层 + 裸任务）：
-- 列头：可编辑标题（`EditableTitle`）+ ≡ 列菜单（新增列表 / 清除完成（本列）/ 删除列表（仅 `lists.length > 1` 时显示，两级确认）/ 导出数据 / 导入数据，两级确认）。
+- 列头：可编辑标题（`EditableTitle`）+ ≡ 列菜单（新增列表 / 列表排序（0.9.14，≥2 列表时显示，打开 App 挂载的 `ListOrderPanel` 模态面板）/ 清除完成（本列）/ 删除列表（仅 `lists.length > 1` 时显示，两级确认）/ 导出数据 / 导入数据，两级确认）。
 - 任务区：`DndContext` + `TaskList`（或 NO TASKS 占位），内部滚动；拖拽/删除/添加均走 **per-list API**（`onDragEnd`/`onClearCompleted` 等由 App 闭包绑定 `list.id`）。
 - 列底：actionMode（本列任务被长按时显示"删除此条 / 保存排序"）或 `AddTask`；双击空白打开本列 ADD。
 - 菜单状态（menuOpen/confirmAction/importError）为**列内局部 state**，多列互不干扰。
@@ -113,6 +114,7 @@ updateList(listId, updater)  // useTodos.ts:62
 | `actionModeId` | 当前长按选中的任务（高亮 + 显示拖拽柄） |
 | `suppressLayout` | 拖拽结束后一帧内关闭 framer layout 动画 |
 | `menuOpen` | 右上角菜单（移动端浮层；桌面列菜单在 ListPanel 内） |
+| `sortOpen` | 列表排序模态面板（0.9.14，移动端全局菜单与桌面列菜单共用同一挂载） |
 | `confirmAction` | 'clear' \| 'export' \| 'import' \| null（两级确认） |
 | `importError` | 无效文件标记 |
 | `currentIndex` | 当前分页索引（与 activeListId 同步） |

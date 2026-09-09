@@ -32,10 +32,21 @@ export function normalizeTask(t: Task): Task {
   }
 }
 
-// 列表按创建时间排序（IndexedDB getAll 按主键 UUID 返回，必须显式排序持久化顺序）。
-// 缺 createdAt 的旧数据视为 0 排最前；稳定排序保留同值项的相对顺序。
+// 列表顺序：order 字段优先（用户手动排序的持久化真相），缺失回退 createdAt（IndexedDB getAll
+// 按主键 UUID 返回，必须显式排序）。缺 order 的旧数据排所有有序列表之后，同值按 createdAt 升序。
 export function sortLists(lists: TodoList[]): TodoList[] {
-  return [...lists].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
+  return [...lists].sort((a, b) => {
+    const oa = a.order ?? Number.MAX_SAFE_INTEGER
+    const ob = b.order ?? Number.MAX_SAFE_INTEGER
+    if (oa !== ob) return oa - ob
+    return (a.createdAt ?? 0) - (b.createdAt ?? 0)
+  })
+}
+
+// 排序后赋连续 order（0,1,2...）：加载/导入时归一化，保证后续新增列表、手动排序都有稳定基准。
+// 与任务的 order 不同（任务 order 是运行时冗余），列表的 order 是持久化顺序的真相。
+export function normalizeListOrder(lists: TodoList[]): TodoList[] {
+  return sortLists(lists).map((l, i) => ({ ...l, order: i }))
 }
 
 export function useTodos() {
@@ -84,7 +95,7 @@ export function useTodos() {
     initialized.current = true
     Promise.all([getAllLists(), getActiveListId(), getBackup()]).then(
       async ([storedLists, storedActive, backup]) => {
-        const normalized = sortLists(
+        const normalized = normalizeListOrder(
           storedLists.map((l) => ({
             ...l,
             tasks: l.tasks.map(normalizeTask),
@@ -239,8 +250,11 @@ export function useTodos() {
       createdAt: Date.now(),
     }
     setLists((prev) => {
-      const next = sortLists([...prev, newList])
-      saveList(newList).then(
+      // 新列表 order = 当前最大 + 1：排在所有已有列表（含手动排过序的）末尾
+      const maxOrder = prev.reduce((m, l) => Math.max(m, l.order ?? -1), -1)
+      const withOrder = { ...newList, order: maxOrder + 1 }
+      const next = sortLists([...prev, withOrder])
+      saveList(withOrder).then(
         () => {
           reportSave(true)
           persistBackup({
@@ -289,6 +303,42 @@ export function useTodos() {
         () => reportSave(false)
       )
       return remaining
+    })
+  }, [activeListId, persistBackup, reportSave])
+
+  // 手动列表排序（「列表排序」面板保存）：按面板给出的 id 顺序重写各列表 order 并整批落库。
+  // activeListId 保持不变——App 的索引漂移分支（activeListId 未变但集合顺序变化）会自动把
+  // 视图定位到当前列表的新位置，无需此处干预双同步。
+  const applyListOrder = useCallback((orderedIds: string[]) => {
+    setLists((prev) => {
+      const byId = new Map(prev.map((l) => [l.id, l]))
+      const next: TodoList[] = []
+      const seen = new Set<string>()
+      orderedIds.forEach((id, i) => {
+        const l = byId.get(id)
+        if (l) {
+          next.push({ ...l, order: i })
+          seen.add(id)
+        }
+      })
+      // 容错：面板打开期间集合变化（理论上不会发生，模态遮罩阻断交互）时保留未知列表
+      prev.forEach((l) => {
+        if (!seen.has(l.id)) next.push(l)
+      })
+      saveAllLists(next).then(
+        () => {
+          reportSave(true)
+          persistBackup({
+            app: 'ROSTER',
+            version: 2,
+            exportedAt: Date.now(),
+            activeListId,
+            lists: next,
+          })
+        },
+        () => reportSave(false)
+      )
+      return next
     })
   }, [activeListId, persistBackup, reportSave])
 
@@ -471,8 +521,9 @@ export function useTodos() {
     }
     pendingBackupRef.current = JSON.stringify(snapshot)
     persistBackup(snapshot)
-    // 导入数据归一化 + 重排分组：v1 旧格式/手工 JSON 的任务顺序不保证 进行中→待办→已完成，导入即修正
-    const importedLists = sortLists(
+    // 导入数据归一化 + 重排分组：v1 旧格式/手工 JSON 的任务顺序不保证 进行中→待办→已完成，导入即修正；
+    // 列表顺序同理归一化为连续 order（导入数据无 order 时按 createdAt 排序后赋值）
+    const importedLists = normalizeListOrder(
       data.lists.map((l) => ({
         ...l,
         tasks: sortTasks(l.tasks.map(normalizeTask)),
@@ -510,6 +561,7 @@ export function useTodos() {
     addList,
     switchList,
     deleteListById,
+    applyListOrder,
     // activeListId 版（移动端全局浮层）
     addTask,
     updateTaskContent,
