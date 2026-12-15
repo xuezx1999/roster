@@ -20,8 +20,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
-        id: '/',
-        start_url: '/app',
+        start_url: '/',
         icons: [
           {
             src: '/icon-192.png',

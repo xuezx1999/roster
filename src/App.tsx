@@ -1,4 +1,3 @@
-import { useTheme } from './hooks/useTheme'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   DndContext,
@@ -83,7 +82,24 @@ function App() {
   const [currentIndex, setCurrentIndex] = useState(0)
   // 视图切换：'lists' 列表页 / 'help' 使用说明页（菜单「使用说明」进入，右上角返回）
   const [view, setView] = useState<'lists' | 'help'>('lists')
-  const { theme, toggleTheme } = useTheme()
+  // 主题：初始值由 main.tsx 渲染前设置的 data-theme 决定
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+  )
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    document.documentElement.dataset.theme = next
+    try {
+      localStorage.setItem('roster-theme', next)
+    } catch {
+      // ignore
+    }
+    // 同步浏览器地址栏/状态栏主题色
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', next === 'dark' ? '#1A1A1A' : '#EFEFEF')
+  }
   // 音效：默认开启，localStorage 持久化（cuelume 自身不持久化偏好，由应用管理）
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {

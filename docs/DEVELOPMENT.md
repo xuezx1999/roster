@@ -46,8 +46,6 @@ PWA 的 `virtual:pwa-register` 模块在**非 PROD 下不存在**——`main.tsx
 
 ## 6. PWA 细节
 
-manifest 显式保留原应用标识 /，启动地址为 /app。验证时从 / 点击「开始使用」，等待 SW 就绪后断网刷新 /app。旧安装以独立窗口打开 / 时也直达清单。
-
 配置在 `vite.config.ts`：
 - `registerType: 'prompt'`：新 SW 就绪后不自动激活，App 显示「新版本可用」提示，用户点击后 `skipWaiting + reload`（提示 UI 在 `App.tsx`，状态在 `hooks/usePwaUpdate.ts`）。
 - **主动更新检查（0.9.7 起）**：SW 更新检查默认只在页面加载时发生——浏览器每次打开都是全新加载所以能及时提示，但已安装 PWA 从主屏/App Switcher 恢复时页面不重新加载，永远不检查更新。`usePwaUpdate.ts` 挂三路主动检查：`visibilitychange`（切回前台）、`window focus`、60 分钟定时器，任一命中调用 `registration.update()`，发现新 SW 即触发既有提示。改动此类逻辑后务必在真机 PWA 复测（浏览器打开无法覆盖该场景）。
