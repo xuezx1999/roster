@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { LandingPage } from './components/LandingPage'
 import App from './App.tsx'
 
 // 渲染前初始化主题（localStorage 优先，回退系统偏好），避免暗色模式首帧闪烁
@@ -22,9 +23,12 @@ document
   .querySelector('meta[name="theme-color"]')
   ?.setAttribute('content', initialTheme === 'dark' ? '#1A1A1A' : '#EFEFEF')
 
+const showLanding = location.pathname === '/help' ||
+  (location.pathname === '/' && !window.matchMedia('(display-mode: standalone)').matches)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {showLanding ? <LandingPage /> : <App />}
   </StrictMode>,
 )
 

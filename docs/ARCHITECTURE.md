@@ -2,7 +2,7 @@
 
 ## 1. 总体架构
 
-单页面应用，无路由。所有状态集中在 `useTodos` hook，页面交互编排全部在 `App.tsx`。
+单页面应用，main.tsx 按路径选择入口。浏览器根路径渲染 LandingPage，/help 复用 HelpPage，/app 和独立窗口根路径渲染 App。介绍页与应用共用 useTheme，只有 App 挂载 useTodos 和 usePwaUpdate。首页 TaskDemo 使用独立 React 状态，复用 sortTasks 前复制任务，不读写真实清单。LandingGuide 负责切换安装说明和展示问答。所有状态集中在 `useTodos` hook，页面交互编排全部在 `App.tsx`。
 
 ```
 ┌──────────────────────────────────────────────────────┐

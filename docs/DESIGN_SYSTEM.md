@@ -46,6 +46,8 @@
 
 ## 4. 布局规范
 
+介绍页在 768px 起使用双栏主视觉、三栏特性，窄屏单列。像素字标和电脑插画使用内联 SVG，跟随 ink/bg 主题。首页示例清单沿用 300ms 单双击判定，重置或切换清单时清理定时器。开启减少动态效果时禁用眨眼、平滑滚动和列表位移动画。
+
 - **移动端**：满屏。顶部 fixed header（`linear-gradient(to bottom, bg 60%, transparent)`，safe-area 上缘 + 24px 起，内含标题与 ≡ 菜单）、底部 fixed 操作栏（`linear-gradient(to top, bg 60%, transparent)`，safe-area 下缘 + 24px）。**滚动容器 = section**（`overflow-y-auto md:overflow-hidden`），padding 直接放在内容上（顶部 `safe + 108`、底部 `safe + 128`），**不嵌套 `h-full`**——避免 `overflow:visible` 内容向下溢出穿透底部 padding。内容可向上滚穿过 paddingTop 进入 header 渐变尾区被自然淡出；滚到底最后一条距底部操作栏顶 ≈ 54px（顶部 108px 的一半，与桌面多列一致）。
 - **桌面端（≥768px）**：滚动容器左右各 32px 留白（`md:px-8`），每个列表为定宽 `400px` 内容 + 左右 16px 内边距的**自包含列面板**（`ListPanel`）。**Web 多列 = 移动端横向重复排列，交互/视觉必须一致**——ListPanel 与移动端同构：列头 `absolute` 浮层（顶部，`linear-gradient(to bottom, bg 60%, transparent)`，标题 + ≡ 菜单，高 108px，`paddingLeft/Right: safe + 16px` 等效 `px-4` 因 absolute 不受父 padding 影响）、列底 `absolute` 浮层（底部，`linear-gradient(to top, bg 60%, transparent)`，ADD / actionMode，`paddingLeft: safe + 48px` 对齐任务区 `px-4 + pl-8 = 48`）、任务区 `h-full overflow-y-auto` 占满列高（paddingTop `safe+108` 让位列头、paddingBottom `safe+128` 让位列底），内容可向上滚穿过列头渐变区、向下滚入列底渐变区被自然淡出；滚到底最后条距列底操作栏顶 ≈ 54px（顶部 108 的一半，与移动端一致）。列间以 **1px 细竖线**（`#1A1A1A` 15% 透明度，终端分屏风格）分隔、**相邻列紧贴**（原 `md:pr-6` 24px 列间距已移除——它使列内容左右不对称，右侧多 24px）：**所有列 `border-l`**（列间单线 + 首列左边界线），**末列额外 `border-r`**（右边界线）；列步进 425px（425 内容 + 1 线）。**列总宽 < 视口时整组居中**（`w-full md:w-fit min-w-full md:min-w-0 mx-auto`：**移动端固定 100% 宽**，防 `fit-content` + 百分比宽循环把列撑到内容宽（如长英文词），桌面取内容宽 + auto margin），**≥ 视口可横向滚动时左对齐**（fit-content 钳制到容器宽、margin 归零）；展示不下的用键盘 `←`/`→` 按屏翻页；单列表/空列表仍禁横向滚动。全局浮层（顶部标题/底部 ADD）在桌面隐藏。不引入卡片/阴影/圆角。
 - **安全区**：所有贴边元素必须用 `env(safe-area-inset-*)`，四个方向。
